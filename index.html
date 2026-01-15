@@ -1,124 +1,59 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>Chat pré-entretien</title>
-  <style>
-    body{font-family:Arial,sans-serif;background:#f4f4f4;margin:0;display:flex;justify-content:center;align-items:center;min-height:100vh;padding:20px;}
-    .box{width:420px;background:#fff;border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,.08);overflow:hidden;}
-    .top{background:#1a73e8;color:#fff;padding:14px 16px;font-weight:700;}
-    .msgs{height:420px;overflow:auto;padding:14px;background:#fbfbfb;}
-    .m{margin:10px 0;line-height:1.4;font-size:14px;white-space:pre-wrap;word-break:break-word;}
-    .me{text-align:right;color:#111;}
-    .ai{text-align:left;color:#1a73e8;}
-    .bar{display:flex;gap:8px;padding:12px;border-top:1px solid #eee;background:#fff;}
-    textarea{flex:1;resize:none;border:1px solid #ddd;border-radius:8px;padding:10px;font-size:14px;outline:none;min-height:42px;max-height:120px;}
-    button{background:#1a73e8;border:none;color:#fff;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer;}
-    button:disabled{background:#aab7c4;cursor:not-allowed;}
-    .info{padding:10px 12px;font-size:13px;color:#b91c1c;display:none;border-top:1px solid #eee;background:#fff;}
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lewis Assistant | Entretien Intelligent</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
-  <div class="box">
-    <div class="top">Pré-entretien écrit</div>
-    <div id="info" class="info"></div>
-    <div id="msgs" class="msgs"></div>
-    <div class="bar">
-      <textarea id="input" placeholder="Écrivez votre message…"></textarea>
-      <button id="send">Envoyer</button>
+    <div class="app-container">
+        <header class="chat-header">
+            <div class="header-content">
+                <div class="bot-info">
+                    <div class="avatar-container">
+                        <img src="assets/ai-avatar.png" alt="AI Avatar" id="bot-avatar">
+                        <span class="status-indicator"></span>
+                    </div>
+                    <div class="bot-details">
+                        <h1>Lewis Assistant</h1>
+                        <p>Prêt pour votre pré-entretien</p>
+                    </div>
+                </div>
+                <div class="token-status" id="token-badge">
+                    <span class="badge-dot"></span>
+                    <span id="token-status-text">Vérification...</span>
+                </div>
+            </div>
+            <div id="info-banner" class="error-banner"></div>
+        </header>
+
+        <main class="chat-viewport" id="msgs">
+            <!-- Messages will be injected here -->
+            <div class="welcome-card">
+                <div class="icon">✨</div>
+                <h2>Bienvenue chez Lewis Agency</h2>
+                <p>Nous sommes ravis d'en savoir plus sur votre parcours. Cet entretien automatisé nous aidera à mieux comprendre vos attentes.</p>
+            </div>
+        </main>
+
+        <footer class="chat-input-area">
+            <div class="input-wrapper">
+                <textarea id="input" placeholder="Répondez ici..." rows="1"></textarea>
+                <div class="action-buttons">
+                    <button id="send" disabled>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                    </button>
+                </div>
+            </div>
+            <div class="footer-meta">
+                Appuyez sur Entrée pour envoyer • Lewis Agency Recrutement
+            </div>
+        </footer>
     </div>
-  </div>
-
-<script>
-  // ✅ REMPLACE PAR TON URL WEBHOOK
-  const WEBHOOK_URL = "https://angelpayet.app.n8n.cloud/webhook/chat";
-
-  // ✅ Token depuis l’URL ?token=xxxx
-  const token = new URLSearchParams(window.location.search).get("token");
-
-  const info = document.getElementById("info");
-  const msgs = document.getElementById("msgs");
-  const input = document.getElementById("input");
-  const send = document.getElementById("send");
-
-  function showInfo(text){
-    info.style.display = "block";
-    info.textContent = text;
-  }
-
-  function add(role, text){
-    const div = document.createElement("div");
-    div.className = "m " + (role === "me" ? "me" : "ai");
-    div.textContent = text;
-    msgs.appendChild(div);
-    msgs.scrollTop = msgs.scrollHeight;
-  }
-
-  // ✅ Pre-checks
-  console.log("Chat loaded", { WEBHOOK_URL, token });
-
-  if (!token) {
-    showInfo("Token manquant dans l’URL. Ouvre le lien reçu par email (chat.html?token=...).");
-    send.disabled = true;
-    input.disabled = true;
-  }
-
-  if (!WEBHOOK_URL || WEBHOOK_URL.includes("REMPLACE_MOI")) {
-    showInfo("WEBHOOK_URL n’est pas configuré. Remplace REMPLACE_MOI_PAR_TON_WEBHOOK dans le code.");
-    send.disabled = true;
-    input.disabled = true;
-  }
-
-  async function sendMessage(){
-    const text = input.value.trim();
-    if (!text) return;
-
-    add("me", text);
-    input.value = "";
-    send.disabled = true;
-
-    try {
-      const r = await fetch(WEBHOOK_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, message: text })
-      });
-
-      const raw = await r.text(); // pour debug
-      console.log("Webhook status:", r.status, "raw:", raw);
-
-      if (!r.ok) throw new Error("HTTP " + r.status);
-
-      const data = JSON.parse(raw);
-      add("ai", data.reply || "(pas de reply)");
-
-      if (data.done === true) {
-        send.disabled = true;
-        input.disabled = true;
-        add("ai", "Pré-entretien terminé. Merci !");
-        return;
-      }
-
-    } catch (e) {
-      showInfo("Erreur d’envoi. Vérifie l’URL webhook, puis regarde Console (F12).");
-      console.error(e);
-    } finally {
-      if (!input.disabled) send.disabled = false;
-    }
-  }
-
-  send.addEventListener("click", sendMessage);
-
-  input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      sendMessage();
-    }
-  });
-
-  // Petit message d’accueil
-  add("ai", "Bonjour ! Pour commencer, pouvez-vous résumer votre situation actuelle (poste, secteur, dispo) ?");
-</script>
+    <script src="script.js"></script>
 </body>
 </html>
